@@ -11,13 +11,16 @@ Integrates with **Skidata** parking management, **iPay.ua** payment gateway, and
 |-----|--------|
 | `/{facilityId}` | License plate entry form |
 | `/{facilityId}/{ticketNumber}` | Parking session lookup (from QR code) |
-| `/success` | Payment success page (shows fiscal receipt PNG) |
-| `/fail` | Payment failure page |
-| `/status` | Payment status polling (JSON) |
-| `/receipt-image` | Fiscal receipt PNG (session-scoped) |
+| `/{facilityId}/Pay` (POST) | Create the payment, redirect to the payment gateway |
+| `/{facilityId}/success` | Payment success page (shows fiscal receipt PNG) |
+| `/{facilityId}/fail` | Payment failure page |
+| `/{facilityId}/status` | Payment status polling (JSON) |
+| `/{facilityId}/receipt-image` | Fiscal receipt PNG (session-scoped) |
+
+All routes are bound to the facility ID; none is global.
 
 **Example QR code URL:** `https://paypark.alternatiview.com.ua/0330142/29031864033014200000630`
-- `0330142` — facility ID (must match a key in `Facilities` config)
+- `0330142` — facility ID: the parking's Skidata number, used as the key in the `Facilities` config
 - `29031864033014200000630` — parking ticket number
 
 Unknown facility IDs return the "Невірне посилання" page.
@@ -47,7 +50,7 @@ Each facility has four independent sections:
 ```json
 "Skidata": {
   "Endpoint":           "https://car.webhost.skidata.com/bei/ParkingTicketManagementServiceV4",
-  "FacilityID":         "330084",
+  "FacilityID":         "0330142",
   "ExternalDeviceID":   80,
   "ParkingDeviceID":    80,
   "Login":              "your-login",
@@ -60,15 +63,19 @@ Each facility has four independent sections:
 | Field | Description |
 |-------|-------------|
 | `Endpoint` | Skidata SOAP service URL |
-| `FacilityID` | Internal Skidata facility ID used in API calls (`APT.FAC.{FacilityID}`) |
+| `FacilityID` | The parking's Skidata number, used in API calls (`APT.FAC.{FacilityID}`). By convention equal to the `Facilities` key (URL segment) |
 | `ExternalDeviceID` | Device ID sent in Skidata requests |
 | `ParkingDeviceID` | Parking device ID sent in Skidata requests |
 | `Login` / `Password` | Basic auth credentials for the SOAP service |
 | `BookingPaymentType` | Name of the manual payment method configured on the Skidata server, sent when booking the payment (`ManualPaymentItem.PaymentType`). Default `"WEB"` |
 | `BookingEnabled` | `true` (default) books the payment into Skidata on success. Set `false` for **testing** to exercise the payment/fiscal flow without registering real bookings (BookPayment is skipped and logged) |
 
-> `FacilityID` in config is the Skidata internal ID and may differ from the URL key.
-> Example: URL key `0330142` → Skidata `FacilityID` `330084`.
+> By convention the URL key (the `Facilities` key) **equals** `FacilityID`. Skidata assigns this
+> number per parking by its own scheme, it is fixed by the Skidata license file and cannot be
+> changed, so it identifies the parking unambiguously if one instance serves several. Example:
+> Silver Breeze → URL key `0330142`, `FacilityID` `0330142`. The two are separate fields, so a
+> mismatch is technically possible (e.g. when testing against another parking's Skidata number),
+> but keep them identical in production.
 
 ### Payment
 

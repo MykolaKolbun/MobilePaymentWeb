@@ -24,21 +24,26 @@ PNG** from CheckBox, shown on screen.
 |-----|--------|
 | `/{facilityId}` | License plate entry form |
 | `/{facilityId}/{ticketNumber}` | Parking session lookup (from QR code) |
-| `/Pay` (POST) | Create iPay payment, redirect to gateway |
-| `/status` | Payment status polling (JSON) — the subtle part, see below |
-| `/success` | Success page (polls `/status`, shows fiscal receipt PNG) |
-| `/fail` | Payment failure page |
-| `/receipt-image` | Fiscal receipt PNG (session-scoped) |
+| `/{facilityId}/Pay` (POST) | Create iPay payment, redirect to gateway (callbacks are `/{facilityId}/success` and `/{facilityId}/fail`) |
+| `/{facilityId}/status` | Payment status polling (JSON) — the subtle part, see below |
+| `/{facilityId}/success` | Success page (polls `/{facilityId}/status`, shows fiscal receipt PNG) |
+| `/{facilityId}/fail` | Payment failure page |
+| `/{facilityId}/receipt-image` | Fiscal receipt PNG (session-scoped) |
 
-Unknown facility IDs return the `InvalidFacility` view ("Невірне посилання").
+Every route sits under the controller's `[Route("{facilityId}")]`; none is global. Unknown
+facility IDs return the `InvalidFacility` view ("Невірне посилання").
 
 ## Architecture
 
 - **Multi-tenant by facility.** `appsettings.json` has a `Facilities` dictionary keyed by
   the URL segment. Each facility bundles 4 config sections: `Skidata`, `Payment`, `Fiscal`,
   `Display` (see `FacilityOptions`). Adding a facility = config + logo file, no code changes.
-  - Note: `Skidata.FacilityID` (internal Skidata id, e.g. `330084`) differs from the URL key
-    (e.g. `0330142`). API calls use `APT.FAC.{Skidata.FacilityID}`.
+  - By convention the URL key **equals** `Skidata.FacilityID`, the parking's Skidata number
+    (e.g. `0330142`). Skidata assigns it per parking and it is fixed by the Skidata license file,
+    so it identifies a parking unambiguously even when one instance serves several. They are
+    separate config fields, so a mismatch is technically possible (it was, while testing against
+    another parking's Skidata number), but keep them identical. API calls use
+    `APT.FAC.{Skidata.FacilityID}`.
 - **Single controller** — `Controllers/ParkingSessionController.cs` holds all routes.
 - **Factory + interface pattern** for providers. `IPaymentProviderFactory` /
   `IFiscalProviderFactory` build a per-facility provider dictionary at startup.
